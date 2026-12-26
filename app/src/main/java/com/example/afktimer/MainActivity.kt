@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -21,24 +22,37 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(32, 32, 32, 32)
         }
+
         val title = TextView(this).apply {
             text = "AFK TIMER"
             textSize = 28f
             gravity = Gravity.CENTER
         }
+
         val info = TextView(this).apply {
-            text = "Ekran üzerinde 15 saniyelik sayaç.\nSüre bitince yeşile döner; yeniden başlatana kadar hazır kalır."
+            text = "Ayarlanabilir süreli ekran sayacı.\nSüre bitince yeşile döner."
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 24)
         }
+
+        val settings = Button(this).apply {
+            text = "AYARLAR"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            }
+        }
+
         val start = Button(this).apply {
             text = "PANELİ BAŞLAT"
             setOnClickListener { startOverlay() }
         }
-        layout.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        layout.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        layout.addView(start, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        layout.addView(title)
+        layout.addView(info)
+        layout.addView(settings)
+        layout.addView(start)
+
         setContentView(layout)
     }
 
@@ -51,14 +65,13 @@ class MainActivity : Activity() {
             startActivity(intent)
             return
         }
-        val intent = Intent(this, OverlayService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
-        else startService(intent)
-        finish()
-    }
 
-    override fun onResume() {
-        super.onResume()
-        // After granting overlay permission, reopen the app and tap PANELİ BAŞLAT.
+        val intent = Intent(this, OverlayService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+        finish()
     }
 }
