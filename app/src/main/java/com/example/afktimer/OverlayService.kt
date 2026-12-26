@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -21,6 +22,24 @@ import android.widget.TextView
 import java.util.Locale
 
 class OverlayService : Service() {
+
+    companion object {
+        const val ACTION_SHOW = "com.example.afktimer.SHOW"
+        const val ACTION_HIDE = "com.example.afktimer.HIDE"
+
+        fun showPanel(context: Context) {
+            context.startService(
+                Intent(context, OverlayService::class.java).setAction(ACTION_SHOW)
+            )
+        }
+
+        fun hidePanel(context: Context) {
+            context.startService(
+                Intent(context, OverlayService::class.java).setAction(ACTION_HIDE)
+            )
+        }
+    }
+
     private lateinit var windowManager: WindowManager
     private lateinit var panel: LinearLayout
     private lateinit var status: TextView
@@ -37,13 +56,18 @@ class OverlayService : Service() {
         override fun run() {
             if (ready) return
 
-            val remaining = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
+            val remaining =
+                (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
 
             if (remaining <= 0L) {
                 setReady()
             } else {
                 val seconds = (remaining + 999) / 1000
-                timer.text = String.format(Locale.getDefault(), "00:%02d", seconds)
+                timer.text = String.format(
+                    Locale.getDefault(),
+                    "00:%02d",
+                    seconds
+                )
                 handler.postDelayed(this, 200)
             }
         }
@@ -53,27 +77,20 @@ class OverlayService : Service() {
         super.onCreate()
         createNotificationChannel()
 
-        val notification = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, "afk_timer")
-                .setContentTitle("AFK Timer çalışıyor")
-                .setContentText("Sayaç ekranda gösteriliyor.")
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setOngoing(true)
-                .build()
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-                .setContentTitle("AFK Timer çalışıyor")
-                .setContentText("Sayaç ekranda gösteriliyor.")
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setOngoing(true)
-                .build()
-        }
+        val notification = Notification.Builder(this, "afk_timer")
+            .setContentTitle("AFK Timer çalışıyor")
+            .setContentText("Discord açıkken sayaç gösterilir.")
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setOngoing(true)
+            .build()
 
         startForeground(1, notification)
+
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
         buildPanel()
         startCooldown()
+        hidePanelInternal()
     }
 
     private fun createNotificationChannel() {
@@ -163,7 +180,9 @@ class OverlayService : Service() {
                     MotionEvent.ACTION_MOVE -> {
                         params.x = startX - (event.rawX - touchX).toInt()
                         params.y = startY + (event.rawY - touchY).toInt()
-                        if (attached) windowManager.updateViewLayout(panel, params)
+                        if (attached) {
+                            windowManager.updateViewLayout(panel, params)
+                        }
                         return true
                     }
                 }
@@ -173,6 +192,20 @@ class OverlayService : Service() {
 
         windowManager.addView(panel, params)
         attached = true
+    }
+
+    private fun showPanelInternal() {
+        if (!attached) {
+            windowManager.addView(panel, params)
+            attached = true
+        }
+    }
+
+    private fun hidePanelInternal() {
+        if (attached) {
+            windowManager.removeView(panel)
+            attached = false
+        }
     }
 
     private fun startCooldown() {
@@ -206,14 +239,17 @@ class OverlayService : Service() {
         intent: Intent?,
         flags: Int,
         startId: Int
-    ): Int = START_STICKY
+    ): Int {
+        when (intent?.action) {
+            ACTION_SHOW -> showPanelInternal()
+            ACTION_HIDE -> hidePanelInternal()
+        }
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
-        if (attached) {
-            windowManager.removeView(panel)
-            attached = false
-        }
+        hidePanelInternal()
         super.onDestroy()
     }
 
