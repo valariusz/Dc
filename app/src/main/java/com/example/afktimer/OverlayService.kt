@@ -27,16 +27,19 @@ class OverlayService : Service() {
         const val ACTION_SHOW = "com.example.afktimer.SHOW"
         const val ACTION_HIDE = "com.example.afktimer.HIDE"
 
+        @Volatile
+        private var runningInstance: OverlayService? = null
+
         fun showPanel(context: Context) {
-            context.startService(
-                Intent(context, OverlayService::class.java).setAction(ACTION_SHOW)
-            )
+            runningInstance?.let { service ->
+                service.handler.post { service.showPanelInternal() }
+            }
         }
 
         fun hidePanel(context: Context) {
-            context.startService(
-                Intent(context, OverlayService::class.java).setAction(ACTION_HIDE)
-            )
+            runningInstance?.let { service ->
+                service.handler.post { service.hidePanelInternal() }
+            }
         }
     }
 
@@ -75,6 +78,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        runningInstance = this
         createNotificationChannel()
 
         val notification = Notification.Builder(this, "afk_timer")
@@ -248,6 +252,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        if (runningInstance === this) runningInstance = null
         handler.removeCallbacks(ticker)
         hidePanelInternal()
         super.onDestroy()
