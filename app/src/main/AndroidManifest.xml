@@ -7,6 +7,8 @@
     <application
         android:allowBackup="false"
         android:label="AFK Timer"
+        android:icon="@drawable/afk_icon"
+        android:roundIcon="@drawable/afk_icon"
         android:theme="@style/AppTheme">
         <activity
             android:name=".MainActivity"
